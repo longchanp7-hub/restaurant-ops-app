@@ -172,10 +172,7 @@
       const f=form(schema.fields,values,(record,formNode)=>{
         if(['sales','recipes'].includes(type))record.lines=lineEditor.read();
         if(type==='booking'&&record.status==='予約'){
-          const overlaps=source.entities.booking.filter(b=>b.id!==recordId&&b.status==='予約'&&b.date===record.date&&b.start<record.end&&b.end>record.start);
-          const warnings=[];
-          if(record.table&&overlaps.some(b=>b.table===record.table))warnings.push('同じ席・テーブルの予約と時間が重なります。');
-          if(source.settings.seats&&overlaps.reduce((n,b)=>n+b.guests,record.guests)>source.settings.seats)warnings.push('同時間帯の予約人数が席数を超える可能性があります。');
+          const warnings=M.bookingWarnings(source,record,recordId);
           const signature=JSON.stringify(record);
           if(warnings.length&&formNode.dataset.confirmed!==signature){warning.textContent=warnings.join(' ')+' 内容を確認し、問題なければもう一度「保存」を押してください。';warning.hidden=false;formNode.dataset.confirmed=signature;warning.scrollIntoView({block:'nearest'});return;}
         }
