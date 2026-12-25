@@ -133,3 +133,24 @@ test('URL validation rejects script, credential and plaintext endpoints, CSV neu
   assert.equal(M.safeUrl('https://example.com/path'),'https://example.com/path');
   assert.equal(M.csv([['=1+1','a"b','複数\n行']]),'\uFEFF"\'=1+1","a""b","複数\n行"');
 });
+
+
+test('booking warnings use peak overlapping guests; touching boundaries and other statuses are excluded',()=>{
+  const date='2026-12-25';
+  const a={id:'a',date,status:'予約',start:'18:00',end:'19:00',guests:4,table:'A'};
+  const b={...a,id:'b',start:'19:00',end:'20:00',table:'B'};
+  const candidate={...a,id:'c',start:'18:30',end:'19:30',guests:3,table:'C'};
+  const data=(booking,seats=8)=>({settings:{seats},entities:{booking}});
+  const capacity='同時間帯の予約人数が席数を超える可能性があります。';
+  const table='同じ席・テーブルの予約と時間が重なります。';
+  assert.deepEqual(M.bookingWarnings(data([a,b]),candidate),[]);
+  assert.deepEqual(M.bookingWarnings(data([a,b]),{...candidate,guests:4}),[]);
+  assert.deepEqual(M.bookingWarnings(data([a,b]),{...candidate,guests:5}),[capacity]);
+  assert.deepEqual(M.bookingWarnings(data([a,{...b,start:'18:45'}]),candidate),[capacity]);
+  assert.deepEqual(M.bookingWarnings(data([a,b]),{...candidate,table:'A'}),[table]);
+  assert.deepEqual(M.bookingWarnings(data([a,b]),a,'a'),[]);
+  assert.deepEqual(M.bookingWarnings(data([a,{...b,status:'キャンセル'}, {...b,date:'2026-12-26'}]),{...candidate,guests:4}),[]);
+  assert.deepEqual(M.bookingWarnings(data([a,b]),{...candidate,status:'キャンセル',guests:99}),[]);
+  assert.deepEqual(M.bookingWarnings(data([],8),{...candidate,guests:9}),[capacity]);
+  assert.deepEqual(M.bookingWarnings(data([a,b],0),{...candidate,guests:99}),[]);
+});
