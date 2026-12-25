@@ -124,6 +124,57 @@ const evidence=path.resolve(process.env.EVIDENCE_DIR||'test-results');
     await other.locator('[data-id=tasks] .tile-main').click();await other.getByRole('button',{name:'タスクを追加',exact:true}).click();await other.locator('[name=name]').fill('別タブの記録');await other.getByRole('button',{name:'保存',exact:true}).click();await other.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1')).entities.tasks.length===2);
     await click('保存');await page.locator('.ops-error').waitFor({state:'visible'});assert.match(await page.locator('.ops-error').textContent(),/別のタブ/);assert.equal((await state()).entities.tasks.length,2);await close();await other.close();await open('settings');await click('保存データを再読込');check('stale-tab conflict is rejected');
 
+    // Standard backup must only describe the persisted snapshot that the current tab loaded.
+    // A separate disposable profile shares storage across two tabs but has no customer data.
+    const backupContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'ja-JP',timezoneId:'Asia/Tokyo',acceptDownloads:true});
+    try{
+      const a=await backupContext.newPage(),b=await backupContext.newPage();
+      await a.goto(url);await b.goto(url);
+      const btn=(p,name)=>p.getByRole('button',{name,exact:true});
+      const settingsB=()=>b.locator('[data-id=settings] .tile-main').click();
+      await settingsB();
+      const exportB=async(buttonName='JSONバックアップを保存')=>{
+        const pending=b.waitForEvent('download');
+        await btn(b,buttonName).click();const d=await pending;
+        return fs.readFile(await d.path(),'utf8');
+      };
+      const blockedExport=async(expected)=>{
+        const unexpected=b.waitForEvent('download',{timeout:600}).then(()=>true,e=>{if(e.name==='TimeoutError')return false;throw e;});
+        await btn(b,'JSONバックアップを保存').click();
+        await b.locator('.ops-error').filter({hasText:expected}).waitFor({state:'visible',timeout:3000});
+        assert.equal(await unexpected,false,'standard backup must not download when persisted snapshot is unverified');
+      };
+      assert.equal(M.parseBackup(await exportB()).data.revision,0);
+      await a.locator('[data-id=sales] .tile-main').click();await btn(a,'売上を追加').click();
+      await a.locator('[name=name]').fill('架空バックアップ検証');
+      await a.getByLabel('明細の商品名',{exact:true}).fill('検証用商品');
+      await a.getByLabel('明細の単価',{exact:true}).fill('100');
+      await btn(a,'保存').click();
+      await a.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1'))?.revision===1);
+      const persisted=await a.evaluate(()=>localStorage.getItem('restaurantOpsData.v1'));
+      await blockedExport('別のタブなどでデータが変更されました');
+      assert.equal(await b.evaluate(()=>localStorage.getItem('restaurantOpsData.v1')),persisted);
+      await btn(b,'保存データを再読込').click();
+      const currentBackup=M.parseBackup(await exportB()).data;
+      assert.equal(currentBackup.revision,1);assert.equal(currentBackup.entities.sales.length,1);
+      assert.equal(currentBackup.entities.sales[0].name,'架空バックアップ検証');
+
+      await a.evaluate(()=>localStorage.setItem('restaurantOpsData.v1','{bad'));
+      await blockedExport('別のタブなどでデータが変更されました');
+      assert.equal(await b.evaluate(()=>localStorage.getItem('restaurantOpsData.v1')),'{bad');
+      assert.equal(await exportB('現在の元データを書き出す'),'{bad');
+
+      await a.evaluate(value=>localStorage.setItem('restaurantOpsData.v1',value),persisted);
+      await btn(b,'保存データを再読込').click();
+      await b.evaluate(()=>{window.backupTestGetItem=Storage.prototype.getItem;Storage.prototype.getItem=function(k){if(k==='restaurantOpsData.v1')throw new DOMException('blocked','SecurityError');return window.backupTestGetItem.call(this,k);};});
+      await blockedExport('保存データを確認できません');
+      await b.evaluate(()=>{Storage.prototype.getItem=window.backupTestGetItem;});
+      assert.equal(await b.evaluate(()=>localStorage.getItem('restaurantOpsData.v1')),persisted);
+      await btn(b,'保存データを再読込').click();
+      assert.equal(M.parseBackup(await exportB()).data.entities.sales.length,1);
+      check('standard JSON export rejects stale tabs, malformed bytes and read errors; reload and raw preservation work');
+    }finally{await backupContext.close();}
+
     for(const width of [360,390,874,1280]){
       await page.setViewportSize({width,height:844});await open('sales');await click('売上を追加');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflow at '+width);

@@ -189,9 +189,14 @@
       catch(e){error='保存データを読み込めません。元データを保護するため入力を停止しています。設定から元データを書き出し、バックアップを復元してください。 '+e.message;return false;}
     }
     load();
+    function ensureFresh(){
+      let latestRaw;
+      try{latestRaw=storage.getItem(KEY);}catch{fail('保存データを確認できません。入力内容を控え、ブラウザーの設定を確認し、設定の「保存データを再読込」を押してください。');}
+      if(latestRaw!==raw)fail('別のタブなどでデータが変更されました。入力内容を控え、設定の「保存データを再読込」を押してください。');
+    }
     function commit(mutator){
       if(error)fail(error);
-      if(storage.getItem(KEY)!==raw)fail('別のタブでデータが変更されました。入力内容を控え、設定の「保存データを再読込」を押してください。');
+      ensureFresh();
       const next=clone(current);mutator(next);next.revision=current.revision+1;next.updatedAt=new Date().toISOString();validate(next);
       const nextRaw=JSON.stringify(next);
       try{storage.setItem(KEY,nextRaw);}catch{fail('端末に保存できませんでした。入力内容は画面に残っています。空き容量とブラウザー設定を確認し、バックアップを保存してください。');}
@@ -207,7 +212,7 @@
         if(index<0)rows.push(row);else rows[index]=row;
       });
     }
-    function backup(){if(error)fail('読み込みに失敗しています。「元データを書き出す」を使用してください。');return JSON.stringify({format:'restaurant-ops-backup',version:VERSION,exportedAt:new Date().toISOString(),data:current},null,2);}
+    function backup(){if(error)fail('読み込みに失敗しています。「元データを書き出す」を使用してください。');ensureFresh();return JSON.stringify({format:'restaurant-ops-backup',version:VERSION,exportedAt:new Date().toISOString(),data:current},null,2);}
     function restore(candidate,expectedRaw){
       const next=clone(validate(candidate));
       const oldRaw=storage.getItem(KEY);

@@ -56,6 +56,27 @@ test('stale tabs cannot overwrite another tab; explicit reload resumes saving',(
   assert.throws(()=>sale(b),/別のタブ/);assert.equal(M.createStore(disk).data.entities.sales.length,1);
   b.load();sale(b);assert.equal(M.createStore(disk).data.entities.sales.length,2);
 });
+test('standard backup rejects stale, changed or unreadable persisted bytes until reload',()=>{
+  const {store:a,disk}=setup(),b=M.createStore(disk);
+  assert.equal(M.parseBackup(b.backup()).data.revision,0); // No prior save is valid.
+  sale(a);const latest=disk.getItem(M.KEY);
+  assert.throws(()=>b.backup(),/保存データを再読込/);
+  assert.equal(disk.getItem(M.KEY),latest);
+  assert.equal(b.data.revision,0); // Do not silently replace a tab's memory.
+  assert.equal(b.load(),true);
+  const fresh=M.parseBackup(b.backup()).data;
+  assert.equal(fresh.revision,1);assert.equal(fresh.entities.sales.length,1);
+  // Compare exact persisted bytes, not just revision. A malformed write is also a conflict.
+  for(const changed of [JSON.stringify({...fresh,settings:{...fresh.settings,name:'変更'}}),'{bad',null]){
+    if(changed===null)disk.map.delete(M.KEY);else disk.setItem(M.KEY,changed);
+    assert.throws(()=>b.backup(),/保存データを再読込/);assert.equal(disk.getItem(M.KEY),changed);
+    assert.equal(b.rawData(),changed); // Existing preservation route remains available.
+    disk.setItem(M.KEY,latest);
+  }
+  disk.blockRead();
+  assert.throws(()=>b.backup(),/保存データを再読込/);
+  assert.equal(disk.map.get(M.KEY),latest);
+});
 test('backup round trip, revision, and safe pre-restore copy never touch home',()=>{
   const {store,disk}=setup();disk.setItem('restaurantOpsHome.v3','unchanged');sale(store);const b=M.parseBackup(store.backup());
   sale(store,{date:'2026-10-04'});const old=disk.getItem(M.KEY),oldRevision=store.data.revision;
