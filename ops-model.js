@@ -73,6 +73,25 @@
     return recipe?recipeCost(recipe).perServing:(data.entities.menu.find(m=>m.id===menuId)?.cost??null);
   }
   function saleCost(sale){return sale.lines.some(l=>l.unitCost===null)?null:roundCost(sale.lines.reduce((n,l)=>n+l.unitCost*l.quantity,0));}
+  function bookingWarnings(data,record,recordId){
+    if(record.status!=='予約')return [];
+    const overlaps=data.entities.booking.filter(b=>b.id!==recordId&&b.status==='予約'&&b.date===record.date&&b.start<record.end&&b.end>record.start);
+    const warnings=[];
+    if(record.table&&overlaps.some(b=>b.table===record.table))warnings.push('同じ席・テーブルの予約と時間が重なります。');
+    if(data.settings.seats){
+      // Check the peak simultaneous occupancy, not the sum of sequential bookings.
+      const changes=new Map();
+      const add=(time,guests)=>changes.set(time,(changes.get(time)||0)+guests);
+      for(const b of overlaps){
+        add(b.start<record.start?record.start:b.start,b.guests);
+        add(b.end>record.end?record.end:b.end,-b.guests);
+      }
+      let current=record.guests,peak=current;
+      for(const time of [...changes.keys()].sort()){current+=changes.get(time);peak=Math.max(peak,current);}
+      if(peak>data.settings.seats)warnings.push('同時間帯の予約人数が席数を超える可能性があります。');
+    }
+    return warnings;
+  }
   function shiftRange(s){const start=Date.parse(s.date+'T'+s.start+':00Z');let end=Date.parse(s.date+'T'+s.end+':00Z');if(s.overnight)end+=86400000;return [start,end];}
   function shiftMinutes(s){const [a,b]=shiftRange(s);return (b-a)/60000-s.breakMinutes;}
   function delta(m){return ['出庫','廃棄'].includes(m.kind)?-m.quantity:m.quantity;}
@@ -236,6 +255,6 @@
     return out.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
   }
   function csv(rows){const cell=value=>{let text=String(value??'');if(/^[\s]*[=+\-@]|^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};return '\uFEFF'+rows.map(r=>r.map(cell).join(',')).join('\r\n');}
-  const api={VERSION,KEY,RECOVERY_KEY,CHANNELS,UNITS,schemas,settingsFields,defaults,blank,today,validate,migrate,createStore,parseBackup,saleTotal,saleCost,recipeCost,menuCost,shiftMinutes,stockQuantity,delta,summary,alerts,calendar,csv,safeUrl,validDate,clone};
+  const api={VERSION,KEY,RECOVERY_KEY,CHANNELS,UNITS,schemas,settingsFields,defaults,blank,today,validate,migrate,createStore,parseBackup,saleTotal,saleCost,recipeCost,menuCost,shiftMinutes,bookingWarnings,stockQuantity,delta,summary,alerts,calendar,csv,safeUrl,validDate,clone};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsModel=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
