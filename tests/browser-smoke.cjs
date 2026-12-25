@@ -143,6 +143,17 @@ const evidence=path.resolve(process.env.EVIDENCE_DIR||'test-results');
     await page.getByLabel('バックアップJSONを選択').setInputFiles(backupPath);await page.getByText('復元内容の確認',{exact:true}).waitFor();await page.getByText('現在の業務データを、この内容に置き換える',{exact:true}).click();await click('確認したバックアップを復元');await page.waitForFunction(()=>localStorage.getItem('restaurantOpsData.v1')!=='{bad');assert.equal(await page.evaluate(()=>localStorage.getItem('restaurantOpsData.v1.beforeRestore')),'{bad');
     assert.ok(goodRaw);check('corrupt startup is protected and can recover through explicit restore');
 
+    // Check the actual reservation form with synthetic sequential bookings on an unused date.
+    await open('settings');await fill('seats',8);await click('保存');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1')).settings.seats===8);
+    await open('booking');
+    const baselineBookings=(await state()).entities.booking.length;
+    const addBooking=async(name,start,end,guests)=>{await click('予約を追加');await fill('name',name);await fill('date','2030-01-02');await fill('start',start);await fill('end',end);await fill('guests',guests);};
+    await addBooking('検証A','18:00','19:00',4);await saved('booking',baselineBookings+1);
+    await addBooking('検証B','19:00','20:00',4);await saved('booking',baselineBookings+2);
+    await addBooking('検証C','18:30','19:30',3);await saved('booking',baselineBookings+3);
+    await addBooking('検証D','18:45','19:15',2);await click('保存');await page.locator('.ops-notice').waitFor({state:'visible'});assert.match(await page.locator('.ops-notice').textContent(),/席数を超える/);assert.equal((await state()).entities.booking.length,baselineBookings+3);await close();
+    check('sequential reservations do not overcount peak capacity; actual overload is still warned');
+
     assert.deepEqual(errors,[]);assert.deepEqual(externalRequests,[]);check('no JavaScript or console errors and no external API requests');
     await fs.writeFile(path.join(evidence,'browser-results.json'),JSON.stringify({url,checks,errors,completedAt:new Date().toISOString()},null,2));
     console.log('Browser checks complete: '+checks.length);
