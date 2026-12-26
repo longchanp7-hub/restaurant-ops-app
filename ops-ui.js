@@ -281,7 +281,7 @@
       if(channel==='ai'){
         const topic=input({key:'topic',label:'相談したい内容',type:'textarea'},'今月の店舗運営について、優先して見直す点と行動案を整理してください。');
         const include=input({key:'include',label:'今月の売上・経費の合計だけを相談文に含める',type:'checkbox'},false);
-        body.append(topic.label,include.label,button('相談文を作成して保存',()=>{const [from,to]=monthRange(),s=M.summary(data(),from,to);const text=topic.node.value.trim()+(include.node.checked?'\n\n期間: '+from+'〜'+to+'\n税込売上: '+s.revenue+'円\n記録済み経費: '+s.expense+'円\n客数: '+s.guests+'名\n未入力の経費がある可能性があります。':'');if(!topic.node.value.trim()){error(Error('相談したい内容を入力してください。'));return;}save(()=>store.upsert('drafts',{channel:'ai',name:'運営相談 '+M.today(),date:M.today(),body:text,status:'下書き'}),()=>list('drafts',{channel:'ai',back:()=>connections('ai')}));},'primary'),message('この操作は定型文の作成と端末保存です。AIへの送信・回答生成は行いません。氏名や連絡先は自動で含めません。'));
+        body.append(topic.label,include.label,button('相談文を作成して保存',()=>{const [from,to]=monthRange(),s=M.summary(data(),from,to);const text=topic.node.value.trim()+(include.node.checked?'\n\n期間: '+from+'〜'+to+'\n税込売上: '+s.revenue+'円\n記録済み経費: '+s.expense+'円\n未入力の経費がある可能性があります。':'');if(!topic.node.value.trim()){error(Error('相談したい内容を入力してください。'));return;}save(()=>store.upsert('drafts',{channel:'ai',name:'運営相談 '+M.today(),date:M.today(),body:text,status:'下書き'}),()=>list('drafts',{channel:'ai',back:()=>connections('ai')}));},'primary'),message('この操作は定型文の作成と端末保存です。AIへの送信・回答生成は行いません。氏名や連絡先は自動で含めません。'));
         topic.node.addEventListener('input',()=>{dirty=true;});
       }
     }

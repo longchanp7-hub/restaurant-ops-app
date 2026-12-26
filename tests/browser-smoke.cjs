@@ -93,8 +93,20 @@ const evidence=path.resolve(process.env.EVIDENCE_DIR||'test-results');
       assert.equal(await page.getByRole('link',{name:'登録した接続先を開く'}).getAttribute('rel'),'noopener noreferrer');
       await click('下書きを追加');await fill('name',channel+'テスト');await fill('body','<img src=x onerror=alert(1)> テスト本文');await saved('drafts',M.CHANNELS.indexOf(channel)+1);
     }
-    await open('ai');await page.locator('#f-topic').fill('運営の改善案を整理');await page.locator('#f-include').check();await click('相談文を作成して保存');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1')).entities.drafts.length===8);
-    const ai=(await state()).entities.drafts.at(-1);assert.match(ai.body,/1900円/);assert.ok(!ai.body.includes('テスト顧客'));assert.equal(await page.locator('#sheetBody img').count(),0);check('all seven external hubs save links/drafts; AI prompt is local and excludes customer PII; HTML remains text');
+    const aiBefore=await state();
+    const aiOffTopic='運営の改善案を整理（集計なし）',aiOnTopic='運営の改善案を整理（売上・経費のみ）';
+    await open('ai');assert.equal(await page.locator('#f-include').isChecked(),false);
+    await page.locator('#f-topic').fill(aiOffTopic);await click('相談文を作成して保存');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1')).entities.drafts.length===8);
+    const aiOff=(await state()).entities.drafts.at(-1);assert.equal(aiOff.body,aiOffTopic);
+    await open('ai');assert.equal(await page.locator('#f-include').isChecked(),false);
+    await page.locator('#f-topic').fill(aiOnTopic);await page.locator('#f-include').check();await click('相談文を作成して保存');await page.waitForFunction(()=>JSON.parse(localStorage.getItem('restaurantOpsData.v1')).entities.drafts.length===9);
+    const aiAfter=await state(),ai=aiAfter.entities.drafts.at(-1);
+    const aiMonthFrom=today.slice(0,7)+'-01',aiMonthTo=today.slice(0,7)+'-'+new Date(Number(today.slice(0,4)),Number(today.slice(5,7)),0).getDate();
+    assert.equal(aiBefore.entities.sales[0].guests,2); // Nonzero guest count must not be added by this option.
+    assert.equal(ai.body,aiOnTopic+'\n\n期間: '+aiMonthFrom+'〜'+aiMonthTo+'\n税込売上: 1900円\n記録済み経費: 500円\n未入力の経費がある可能性があります。');
+    assert.ok(!ai.body.includes('テスト顧客'));assert.deepEqual(aiAfter.entities.drafts.slice(0,8),[...aiBefore.entities.drafts,aiOff]);
+    assert.deepEqual(aiAfter.entities.sales,aiBefore.entities.sales);assert.deepEqual(aiAfter.entities.expenses,aiBefore.entities.expenses);
+    assert.equal(await page.locator('#sheetBody img').count(),0);check('all seven external hubs save links/drafts; AI draft checkbox defaults off and includes only selected sales/expenses, preserving existing drafts; HTML remains text');
 
     await open('settings');const downloadPromise=page.waitForEvent('download');await click('JSONバックアップを保存');const download=await downloadPromise;const backupPath=path.join(evidence,'backup-test.json');await download.saveAs(backupPath);const backup=M.parseBackup(await fs.readFile(backupPath,'utf8'));assert.equal(backup.data.entities.sales.length,1);
     const homeBefore=await page.evaluate(()=>localStorage.getItem('restaurantOpsHome.v3'));
