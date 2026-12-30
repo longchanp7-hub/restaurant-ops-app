@@ -23,6 +23,31 @@ const evidence=path.resolve(process.env.EVIDENCE_DIR||'test-results');
     page.on('request',req=>{if(/^https?:/.test(req.url())&&new URL(req.url()).origin!==new URL(url).origin)externalRequests.push(req.url());});
     page.on('dialog',dialog=>dialog.dismiss());
     await page.goto(url);await page.locator('[data-id=sales]').waitFor();
+    const black='rgb(0, 0, 0)';
+    const verifyHomeBackground=async p=>{
+      assert.equal(await p.locator('html').evaluate(n=>getComputedStyle(n).backgroundColor),black);
+      assert.equal(await p.locator('.wallpaper').evaluate(n=>getComputedStyle(n).backgroundColor),black);
+      for(const pseudo of [null,'::before','::after']){
+        assert.equal(await p.locator('.wallpaper').evaluate((n,pseudo)=>getComputedStyle(n,pseudo).backgroundImage,pseudo),'none');
+      }
+      assert.equal(await p.locator('meta[name=theme-color]').getAttribute('content'),'#000000');
+      assert.equal(await p.locator('.app-label').first().evaluate(n=>getComputedStyle(n).color),'rgb(255, 255, 255)');
+    };
+    await verifyHomeBackground(page);
+    const desktopContext=await browser.newContext({viewport:{width:1280,height:900},locale:'ja-JP',timezoneId:'Asia/Tokyo'});
+    try{
+      const desktop=await desktopContext.newPage();await desktop.goto(url);await desktop.locator('[data-id=sales]').waitFor();
+      await verifyHomeBackground(desktop);
+      assert.equal(await desktop.locator('.app-shell').evaluate(n=>getComputedStyle(n).backgroundColor),black);
+      assert.equal(await desktop.locator('.app-shell').evaluate(n=>getComputedStyle(n).backgroundImage),'none');
+      assert.equal(await desktop.locator('.tile-grid').evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(' ').length),4);
+      await desktop.screenshot({path:path.join(evidence,'05-home-desktop.png')});
+      await desktop.locator('[data-id=sales] .tile-main').click();await desktop.locator('#bottomSheet').waitFor({state:'visible'});
+      assert.equal(await desktop.locator('#bottomSheet').evaluate(n=>getComputedStyle(n).backgroundColor),black);
+      assert.equal(await desktop.locator('.ops-sheet .sheet-head').evaluate(n=>getComputedStyle(n).backgroundColor),black);
+      await desktop.screenshot({path:path.join(evidence,'06-sales-desktop.png'),animations:'disabled'});
+    }finally{await desktopContext.close();}
+    check('solid black home backgrounds on desktop/mobile, no wallpaper gradients, white labels and black desktop business surface');
     const visibleCount=await page.locator('.tile').count();assert.equal(visibleCount,20);assert.equal(await page.locator('.badge').count(),0);
     assert.equal(await page.locator('.tile').first().getAttribute('data-id'),'menu');
     assert.deepEqual(JSON.parse(await page.evaluate(()=>localStorage.getItem('restaurantOpsHome.v3'))),layout);
@@ -40,7 +65,7 @@ const evidence=path.resolve(process.env.EVIDENCE_DIR||'test-results');
     const saved=async(type,count)=>{await click('保存');await page.waitForFunction(({type,count})=>JSON.parse(localStorage.getItem('restaurantOpsData.v1'))?.entities[type]?.length===count,{type,count});await page.waitForFunction(()=>!document.querySelector('.ops-form'));};
     const today=M.today();
 
-    await open('settings');await fill('name','検証用食堂');await fill('seats',20);await fill('target',300000);await click('保存');await page.waitForFunction(()=>document.querySelector('#storeBtn strong').textContent==='検証用食堂');
+    await open('settings');assert.equal(await page.locator('#bottomSheet').evaluate(n=>getComputedStyle(n).backgroundColor),black);assert.equal(await page.locator('.ops-sheet .sheet-head').evaluate(n=>getComputedStyle(n).backgroundColor),black);await page.screenshot({path:path.join(evidence,'07-settings-mobile.png'),animations:'disabled'});await fill('name','検証用食堂');await fill('seats',20);await fill('target',300000);await click('保存');await page.waitForFunction(()=>document.querySelector('#storeBtn strong').textContent==='検証用食堂');
     await open('staff');await click('スタッフを追加');await fill('name','テスト担当');await fill('wage',1200);await saved('staff',1);
     await open('menu');await click('商品を追加');await fill('name','テスト定食');await fill('price',1100);await fill('cost',400);await saved('menu',1);
     await open('customers');await click('顧客を追加');await fill('name','テスト顧客');await fill('phone','000-0000-0000');await saved('customers',1);

@@ -1,6 +1,6 @@
 /* Business screens only; the established four-column home is unchanged. */
-.bottom-sheet.ops-sheet{width:min(760px,100%);height:92dvh;max-height:92dvh;background:#202126;scroll-padding:90px 0 24px}
-.ops-sheet .sheet-head{position:sticky;top:-10px;z-index:3;background:#202126;padding:10px 0;margin-top:-10px}
+.bottom-sheet.ops-sheet{width:min(760px,100%);height:92dvh;max-height:92dvh;background:var(--bg);scroll-padding:90px 0 24px}
+.ops-sheet .sheet-head{position:sticky;top:-10px;z-index:3;background:var(--bg);padding:10px 0;margin-top:-10px}
 .ops-sheet .sheet-head h2{margin:6px 0;font-size:21px}
 .ops-sheet .close-btn{width:44px;height:44px;flex:none}
 .ops-content{font-size:14px;line-height:1.6;overflow-wrap:anywhere;padding-bottom:20px}
