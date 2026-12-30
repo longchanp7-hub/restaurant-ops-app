@@ -1,5 +1,5 @@
 :root{
-  --bg:#09090d;
+  --bg:#000000;
   --text:#fff;
   --muted:rgba(255,255,255,.72);
   --muted2:rgba(255,255,255,.5);
@@ -25,38 +25,14 @@ body{
 button,a{-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit}
 svg{display:block}
+/* A solid black page background, without decorative wallpaper layers. */
 .wallpaper{
   position:fixed;
   inset:0;
   z-index:0;
   pointer-events:none;
   overflow:hidden;
-  background:
-    radial-gradient(120% 95% at 8% 10%,rgba(226,198,209,.96) 0 22%,transparent 48%),
-    radial-gradient(95% 72% at 95% 8%,rgba(204,174,191,.9) 0 18%,transparent 44%),
-    radial-gradient(100% 80% at 58% 62%,rgba(181,146,166,.62) 0 18%,transparent 46%),
-    linear-gradient(160deg,#d0bac5 0%,#b997a9 34%,#896d7c 72%,#5f4b57 100%);
-}
-.wallpaper::before,
-.wallpaper::after{
-  content:"";
-  position:absolute;
-  inset:-8%;
-  background:
-    radial-gradient(62% 23% at 37% 20%,transparent 0 57%,rgba(255,255,255,.62) 58% 59.2%,transparent 60.2%),
-    radial-gradient(72% 28% at 56% 48%,transparent 0 58%,rgba(255,255,255,.48) 59% 60.2%,transparent 61.2%),
-    radial-gradient(62% 24% at 58% 78%,transparent 0 58%,rgba(255,255,255,.36) 59% 60.2%,transparent 61.2%);
-  transform:rotate(-11deg) scale(1.12);
-  filter:blur(.45px);
-  opacity:.92;
-}
-.wallpaper::after{
-  inset:-10%;
-  background:
-    radial-gradient(70% 26% at 51% 14%,transparent 0 58%,rgba(255,255,255,.26) 59% 60.2%,transparent 61.2%),
-    radial-gradient(78% 30% at 64% 60%,transparent 0 58%,rgba(255,255,255,.18) 59% 60.2%,transparent 61.2%);
-  transform:rotate(7deg) scale(1.18);
-  opacity:.72;
+  background:var(--bg);
 }
 
 .app-shell{
@@ -352,7 +328,7 @@ svg{display:block}
   max-height:78dvh;
   overflow:auto;
   z-index:91;
-  background:rgba(28,28,30,.94);
+  background:var(--bg);
   border-radius:30px 30px 0 0;
   padding:10px 16px calc(24px + env(safe-area-inset-bottom));
   box-shadow:0 -18px 50px rgba(0,0,0,.36);
@@ -567,7 +543,7 @@ svg{display:block}
 }
 @media(min-width:700px){
   .app-shell{
-    background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(28,20,35,.10) 65%);
+    background:var(--bg);
     border:1px solid rgba(255,255,255,.17);
     -webkit-backdrop-filter:blur(26px) saturate(145%);
     backdrop-filter:blur(26px) saturate(145%);
